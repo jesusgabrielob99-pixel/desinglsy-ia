@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Desinglsy IA - Cinematic Graphic Novel Creator</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;800&family=Bebas+Neue&display=swap');
+        
+        body {
+            background-color: #0a0a0a;
+            color: #e5e5e5;
+            font-family: 'Inter', sans-serif;
+        }
+
+        .title-font {
+            font-family: 'Bebas+Neue', cursive;
+            letter-spacing: 2px;
+        }
+
+        .glass {
+            background: rgba(255, 255, 255, 0.03);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .loader {
+            border: 3px solid rgba(255, 255, 255, 0.1);
+            border-top: 3px solid #d97706;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .comic-border {
+            border: 4px solid #000;
+            box-shadow: 8px 8px 0px #d97706;
+        }
+
+        #drop-area.highlight {
+            border-color: #d97706;
+            background: rgba(217, 119, 6, 0.05);
+        }
+
+        .step-active {
+            color: #d97706;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body class="min-h-screen p-4 md:p-8">
+
+    <div class="max-w-6xl mx-auto">
+        <!-- Header -->
+        <header class="text-center mb-12">
+            <h1 class="text-6xl md:text-8xl title-font text-white mb-2">DESINGLSY IA</h1>
+            <p class="text-amber-600 font-semibold uppercase tracking-widest text-sm">Transforma tu realidad en una obra maestra cinematográfica</p>
+        </header>
+
+        <main class="grid grid-cols-1 lg:grid-cols-2 gap-8 items-start">
+            <!-- Left Side: Upload & Controls -->
+            <div class="space-y-6">
+                <div id="drop-area" class="glass rounded-2xl p-8 border-2 border-dashed border-white/20 text-center transition-all">
+                    <input type="file" id="fileElem" accept="image/*" class="hidden" onchange="handleFiles(this.files)">
+                    <div id="upload-placeholder" class="space-y-4">
+                        <div class="flex justify-center">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-16 w-16 text-amber-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                            </svg>
+                        </div>
+                        <p class="text-lg">Arrastra tu foto aquí o <label for="fileElem" class="text-amber-500 cursor-pointer hover:underline font-bold">explora</label></p>
+                        <p class="text-xs text-white/40 italic">Soporta JPG, PNG (Máx 5MB)</p>
+                    </div>
+                    <img id="preview-img" class="hidden w-full h-auto rounded-lg comic-border mx-auto mb-4 object-cover max-h-[400px]" alt="Preview">
+                </div>
+
+                <div class="glass rounded-2xl p-6 space-y-4">
+                    <h3 class="text-amber-500 font-bold uppercase text-xs tracking-tighter">Configuración del Prompt</h3>
+                    <p class="text-sm text-white/60 leading-relaxed italic">
+                        "Transforma la foto en una ilustración de novela gráfica... Estilo de cómic realista... Paleta de colores cinematográfica en tonos marrones..."
+                    </p>
+                    <button id="generate-btn" onclick="generateIllustration()" disabled class="w-full py-4 bg-amber-600 hover:bg-amber-700 disabled:bg-white/10 disabled:text-white/20 disabled:cursor-not-allowed text-black font-bold rounded-xl transition-all uppercase tracking-widest shadow-lg shadow-amber-900/20">
+                        Generar Ilustración
+                    </button>
+                </div>
+            </div>
+
+            <!-- Right Side: Result -->
+            <div class="space-y-4">
+                <div id="result-container" class="glass rounded-2xl aspect-[3/4] flex flex-col items-center justify-center relative overflow-hidden">
+                    <div id="loading-state" class="hidden flex flex-col items-center space-y-4 z-10">
+                        <div class="loader"></div>
+                        <p id="loading-text" class="title-font text-2xl tracking-widest animate-pulse text-center px-4">Analizando rasgos...</p>
+                        <div class="text-xs text-white/40 uppercase tracking-widest space-y-1 text-center">
+                            <p id="step-1">1. Análisis de Imagen</p>
+                            <p id="step-2">2. Generación Cinematográfica</p>
+                        </div>
+                    </div>
+
+                    <div id="empty-state" class="text-center p-8 opacity-30">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-24 w-24 mx-auto mb-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="0.5" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
+                        </svg>
+                        <p class="title-font text-xl">Esperando referencia</p>
+                    </div>
+
+                    <img id="result-img" class="hidden w-full h-full object-contain" alt="Generated Illustration">
+                </div>
+                
+                <div id="action-buttons" class="hidden flex gap-4">
+                    <button onclick="downloadImage()" class="flex-1 py-3 bg-white/10 hover:bg-white/20 text-white font-semibold rounded-lg transition-all text-sm">
+                        Descargar Arte Final
+                    </button>
+                    <button onclick="resetApp()" class="px-6 py-3 border border-white/10 hover:bg-red-900/20 text-white font-semibold rounded-lg transition-all text-sm">
+                        Reiniciar
+                    </button>
+                </div>
+
+                <div id="error-box" class="hidden p-4 bg-red-900/30 border border-red-500 rounded-lg text-red-200 text-sm"></div>
+            </div>
+        </main>
+
+        <footer class="mt-20 text-center text-white/20 text-xs">
+            Powered by Desinglsy IA • Gemini & Imagen 4.0 Technology
+        </footer>
+    </div>
+
+    <script>
+        const apiKey = ""; 
+        let base64Image = null;
+        let imageMimeType = "image/png";
+
+        const STYLE_PROMPT = `Cinematic graphic novel illustration. 
+
+Style:
+Realistic comic book / graphic novel style, inspired by modern cinematic comics.
+Clean and defined ink linework, detailed shading, subtle cross-hatching.
+Semi-realistic proportions, serious tone, dramatic and grounded.
+
+Composition:
+The main character in full or half body, highly detailed and in color.
+Behind the character, a collage of monochrome comic panels and gray showing abstract scenes, environments, or symbolic moments related to the character’s story.
+The background panels should feel like a narrative memory or cinematic flashback.
+
+Color & lighting:
+Muted, cinematic color palette browns.
+Soft dramatic lighting, realistic shadows.
+High contrast between the colored character and the grayscale background.
+
+Mood:
+Cinematic, serious, confident, dramatic, storytelling.
+Looks like a poster for a TV series or graphic novel cover.
+
+Quality:
+Ultra-detailed, sharp focus, high resolution, 4K–8K.`;
+
+        // UI Helpers
+        const dropArea = document.getElementById('drop-area');
+        const fileElem = document.getElementById('fileElem');
+        const previewImg = document.getElementById('preview-img');
+        const uploadPlaceholder = document.getElementById('upload-placeholder');
+        const generateBtn = document.getElementById('generate-btn');
+        const resultImg = document.getElementById('result-img');
+        const loadingState = document.getElementById('loading-state');
+        const loadingText = document.getElementById('loading-text');
+        const emptyState = document.getElementById('empty-state');
+        const actionButtons = document.getElementById('action-buttons');
+        const errorBox = document.getElementById('error-box');
+        const step1 = document.getElementById('step-1');
+        const step2 = document.getElementById('step-2');
+
+        // Drag & Drop Handlers
+        ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
+            dropArea.addEventListener(eventName, preventDefaults, false);
+        });
+
+        function preventDefaults(e) {
+            e.preventDefault();
+            e.stopPropagation();
+        }
+
+        ['dragenter', 'dragover'].forEach(eventName => {
+            dropArea.addEventListener(eventName, () => dropArea.classList.add('highlight'), false);
+        });
+
+        ['dragleave', 'drop'].forEach(eventName => {
+            dropArea.addEventListener(eventName, () => dropArea.classList.remove('highlight'), false);
+        });
+
+        dropArea.addEventListener('drop', handleDrop, false);
+
+        function handleDrop(e) {
+            const dt = e.dataTransfer;
+            const files = dt.files;
+            handleFiles(files);
+        }
+
+        function handleFiles(files) {
+            const file = files[0];
+            if (!file) return;
+
+            imageMimeType = file.type || "image/png";
+            const reader = new FileReader();
+            reader.readAsDataURL(file);
+            reader.onloadend = () => {
+                base64Image = reader.result.split(',')[1];
+                previewImg.src = reader.result;
+                previewImg.classList.remove('hidden');
+                uploadPlaceholder.classList.add('hidden');
+                generateBtn.disabled = false;
+                errorBox.classList.add('hidden');
+            };
+        }
+
+        async function generateIllustration() {
+            if (!base64Image) return;
+
+            toggleLoading(true);
+            updateStep(1);
+            errorBox.classList.add('hidden');
+            resultImg.classList.add('hidden');
+
+            try {
+                // STEP 1: Analyze image using Gemini Flash 09-2025
+                const description = await analyzeImage(base64Image, imageMimeType);
+                if (!description) throw new Error("No se pudieron analizar las características de la imagen.");
+
+                // STEP 2: Generate final art using Imagen 4.0
+                updateStep(2);
+                const finalPrompt = `Cinematic graphic novel illustration of this subject: ${description}. ${STYLE_PROMPT}`;
+                const result = await generateImagen4(finalPrompt);
+                
+                if (result) {
+                    resultImg.src = result;
+                    resultImg.classList.remove('hidden');
+                    actionButtons.classList.remove('hidden');
+                    emptyState.classList.add('hidden');
+                } else {
+                    throw new Error("La generación no devolvió datos de imagen.");
+                }
+            } catch (err) {
+                console.error(err);
+                showError("Error en el proceso: " + err.message);
+                emptyState.classList.remove('hidden');
+            } finally {
+                toggleLoading(false);
+            }
+        }
+
+        async function analyzeImage(base64Data, mimeType) {
+            const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`;
+            const prompt = "Describe the person in this photo in extreme detail (exact facial features, hairstyle, expression, body type, clothing, and identity) so an artist can recreate them perfectly. Focus on identifying physical traits. Be concise but precise.";
+
+            const payload = {
+                contents: [{
+                    parts: [
+                        { text: prompt },
+                        { inlineData: { mimeType: mimeType, data: base64Data } }
+                    ]
+                }]
+            };
+
+            const response = await fetchWithRetry(url, payload);
+            const data = await response.json();
+            return data.candidates?.[0]?.content?.parts?.[0]?.text;
+        }
+
+        async function generateImagen4(fullPrompt) {
+            const url = `https://generativelanguage.googleapis.com/v1beta/models/imagen-4.0-generate-001:predict?key=${apiKey}`;
+            const payload = {
+                instances: [{ prompt: fullPrompt }],
+                parameters: { sampleCount: 1 }
+            };
+
+            const response = await fetchWithRetry(url, payload);
+            const data = await response.json();
+            const base64 = data.predictions?.[0]?.bytesBase64Encoded;
+            return base64 ? `data:image/png;base64,${base64}` : null;
+        }
+
+        async function fetchWithRetry(url, payload, retries = 5) {
+            let delay = 1000;
+            for (let i = 0; i < retries; i++) {
+                const response = await fetch(url, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+
+                if (response.ok) return response;
+
+                const errorData = await response.json().catch(() => ({}));
+                const message = errorData.error?.message || `HTTP ${response.status}`;
+
+                if (response.status === 401 || response.status === 403) {
+                    throw new Error(`Error de autenticación (${response.status}). Asegúrate de estar en el entorno correcto.`);
+                }
+
+                if (response.status === 429 || response.status >= 500) {
+                    if (i < retries - 1) {
+                        await new Promise(r => setTimeout(r, delay));
+                        delay *= 2;
+                        continue;
+                    }
+                }
+                throw new Error(message);
+            }
+        }
+
+        function toggleLoading(isLoading) {
+            loadingState.classList.toggle('hidden', !isLoading);
+            emptyState.classList.toggle('hidden', isLoading);
+            generateBtn.disabled = isLoading;
+            if (isLoading) actionButtons.classList.add('hidden');
+        }
+
+        function updateStep(num) {
+            if (num === 1) {
+                loadingText.innerText = "Analizando rasgos...";
+                step1.classList.add('step-active');
+                step2.classList.remove('step-active');
+            } else {
+                loadingText.innerText = "Entintando viñetas...";
+                step1.classList.remove('step-active');
+                step2.classList.add('step-active');
+            }
+        }
+
+        function showError(msg) {
+            errorBox.textContent = msg;
+            errorBox.classList.remove('hidden');
+        }
+
+        function downloadImage() {
+            const link = document.createElement('a');
+            link.href = resultImg.src;
+            link.download = 'desinglsy-art.png';
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        }
+
+        function resetApp() {
+            base64Image = null;
+            previewImg.src = "";
+            previewImg.classList.add('hidden');
+            uploadPlaceholder.classList.remove('hidden');
+            resultImg.classList.add('hidden');
+            resultImg.src = "";
+            actionButtons.classList.add('hidden');
+            emptyState.classList.remove('hidden');
+            generateBtn.disabled = true;
+            errorBox.classList.add('hidden');
+        }
+    </script>
+</body>
+</html>
